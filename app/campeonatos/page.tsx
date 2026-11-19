@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ChampionshipRegistrationModal } from "@/components/ChampionshipRegistrationForm";
 import { ClassificationTable } from "@/components/LegendsClassificationTable";
@@ -12,8 +13,25 @@ import {
 import { getLegendsPublicData } from "@/lib/p1Data";
 import { isSuperFinalHeatType } from "@/lib/p1Types";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Legends Kart Series",
+  description: "Acompanhe a classificação e os resultados oficiais da Legends Kart Series no Kartódromo Internacional de Betim.",
+  alternates: { canonical: "/campeonatos" },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "P1 Academy",
+    url: "/campeonatos",
+    title: "Legends Kart Series | P1 Academy",
+    description: "Acompanhe a classificação e os resultados oficiais da Legends Kart Series no Kartódromo Internacional de Betim.",
+    images: [{ url: "/brand/legends-share-2026.jpg", width: 1200, height: 630, alt: "Logo oficial da Legends Kart Series" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Legends Kart Series | P1 Academy",
+    description: "Acompanhe a classificação e os resultados oficiais da Legends Kart Series em Betim.",
+    images: ["/brand/legends-share-2026.jpg"],
+  },
 };
 
 export const dynamic = "force-dynamic";

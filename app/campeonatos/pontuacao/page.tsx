@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ClassificationTable } from "@/components/LegendsClassificationTable";
 import {
@@ -11,8 +12,25 @@ import {
 import { getLegendsPublicData } from "@/lib/p1Data";
 import { isSuperFinalHeatType } from "@/lib/p1Types";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Classificação geral",
+  description: "Confira a classificação, os pontos e os descartes oficiais da Legends Kart Series.",
+  alternates: { canonical: "/campeonatos/pontuacao" },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "P1 Academy",
+    url: "/campeonatos/pontuacao",
+    title: "Classificação geral | Legends Kart Series",
+    description: "Confira a classificação, os pontos e os descartes oficiais da Legends Kart Series.",
+    images: [{ url: "/brand/legends-share-2026.jpg", width: 1200, height: 630, alt: "Logo oficial da Legends Kart Series" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Classificação geral | Legends Kart Series",
+    description: "Confira a classificação, os pontos e os descartes oficiais da Legends Kart Series.",
+    images: ["/brand/legends-share-2026.jpg"],
+  },
 };
 
 export const dynamic = "force-dynamic";
