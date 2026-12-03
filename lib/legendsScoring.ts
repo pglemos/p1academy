@@ -48,6 +48,7 @@ export type HeatInput = {
   type: HeatType;
   generatedAt?: string;
   source?: "manual" | "timing-live" | "snapshot";
+  preserveSourcePositions?: boolean;
   trackLayout?: string;
   category?: string;
   drivers: HeatDriverInput[];
@@ -226,6 +227,10 @@ export function calculateHeatResults(heat: HeatInput): HeatResult[] {
   });
 
   const bestMs = sorted[0]?.officialMs ?? null;
+  const preserveSourcePositions = heat.preserveSourcePositions === true && sorted.every((driver, index) => (
+    Number.isInteger(driver.sourcePosition)
+    && (driver.sourcePosition ?? 0) > (sorted[index - 1]?.sourcePosition ?? 0)
+  ));
   const resultMap = new Map<string, HeatResult>();
 
   sorted.forEach((driver, index) => {
@@ -241,7 +246,7 @@ export function calculateHeatResults(heat: HeatInput): HeatResult[] {
 
     resultMap.set(driver.id, {
       id: driver.id,
-      position: index + 1,
+      position: preserveSourcePositions ? driver.sourcePosition! : index + 1,
       name: driver.name.trim(),
       kart: driver.kart?.trim(),
       rawMs: driver.rawMs,
