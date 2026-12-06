@@ -52,8 +52,8 @@ const regulationChapters = [
     article: "Artigo 9.0",
     title: "Super Final (Pontuação Bônus)",
     content:
-      "Os pilotos classificados disputam a Super Final com base de 5,000 pontos. A pontuação da Super Final é independente e soma diretamente ao total acumulado das 10 melhores regulares, não podendo ser descartada.",
-    highlights: ["Base: 5,000 pontos", "Sem regra de descarte", "Soma direta no total"],
+      "Os pilotos classificados disputam a Super Final com base de 15,000 pontos. A pontuação da Super Final é independente e soma diretamente ao total acumulado das 10 melhores regulares, não podendo ser descartada.",
+    highlights: ["Base: 15,000 pontos", "Sem regra de descarte", "Soma direta no total"],
   },
   {
     icon: Scale,

@@ -49,7 +49,7 @@ function buildPageContent(
   const commands: string[] = [];
   const winner = allResults.find((result) => result.position === 1);
   const bestLap = winner ? formatTimingValue(winner.officialMs) : "-";
-  const baseScore = heat.type === "super-final" ? "5,000" : "10,000";
+  const baseScore = heat.type === "super-final" ? "15,000" : "10,000";
 
   rect(commands, 0, 0, pageWidth, pageHeight, "#070707");
   rect(commands, 0, pageHeight - 154, pageWidth, 154, "#10100d");

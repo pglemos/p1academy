@@ -344,7 +344,7 @@ function drawOverviewRules(commands: string[]) {
   drawRuleLine(commands, leftX + 22, y + 191, "8.2", "Empate: primeiro registro mantém o tempo; os seguintes somam 0,001 s.");
   drawRuleLine(commands, leftX + 22, y + 225, "8.3", "Diferença superior a 9 s: pontuação mínima de 1,000.");
   drawRuleLine(commands, leftX + 22, y + 259, "8.4", "Até 10 melhores corridas; ausências e DSQ podem ser descartados.");
-  drawRuleLine(commands, leftX + 22, y + 293, "8.5", "A Super Final soma uma corrida extra com base de 5,000.");
+  drawRuleLine(commands, leftX + 22, y + 293, "8.5", "A Super Final soma uma corrida extra com base de 15,000.");
   drawRuleLine(commands, leftX + 22, y + 327, "8.6", "Nota posterior melhor substitui a menor; ela vira descarte.");
 
   text(commands, "COMO LER A MATRIZ", rightX + 22, y + 32, 10, "F1", colors.orange, 1.6);

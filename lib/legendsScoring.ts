@@ -67,7 +67,7 @@ export type StandingRow = {
 };
 
 const REGULAR_BASE_SCORE = 10;
-const SUPER_FINAL_BASE_SCORE = 5;
+const SUPER_FINAL_BASE_SCORE = 15;
 const MIN_SCORE_AFTER_NINE_SECONDS = 1;
 export const MAX_VALID_REGULAR_RESULTS = 10;
 
