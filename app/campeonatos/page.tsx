@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getRegistrationTurnstileSiteKey } from "@/lib/registrationTurnstile";
 import { ChampionshipRegistrationModal } from "@/components/ChampionshipRegistrationForm";
 import { ClassificationTable } from "@/components/LegendsClassificationTable";
 import {
@@ -10,6 +11,7 @@ import {
   ReportTitleBand,
   formatReportPublicationDate,
 } from "@/components/LegendsReport";
+import { getLegendsTimingSource } from "@/lib/legendsTimingSource";
 import { getLegendsPublicData } from "@/lib/p1Data";
 import { isSuperFinalHeatType } from "@/lib/p1Types";
 
@@ -37,6 +39,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function CampeonatosPage() {
+  const timingSource = getLegendsTimingSource();
   const publicData = await getLegendsPublicData();
   const { championship, ranking, results, classification } = publicData;
   const publishedResults = results.filter((result) => result.winner !== "A definir");
@@ -51,7 +54,7 @@ export default async function CampeonatosPage() {
 
   return (
     <>
-      <ChampionshipRegistrationModal />
+      <ChampionshipRegistrationModal turnstileSiteKey={getRegistrationTurnstileSiteKey()} />
       <div className="legends-report-page legends-report-hub">
         {/* Official-report contract: facts and the current classification lead; supporting links stay secondary. */}
         <div className="container report-document">
@@ -71,6 +74,8 @@ export default async function CampeonatosPage() {
             <button className="report-button" type="button" data-registration-trigger aria-label="Quero participar"><span className="report-button-label-wide">Quero participar</span><span className="report-button-label-compact">Inscrição</span></button>
             <a className="report-button" href={championship.rulesPdf} target="_blank" rel="noreferrer" aria-label="Abrir regulamento PDF"><span className="report-button-label-wide">Regulamento PDF</span><span className="report-button-label-compact">Regulamento</span></a>
           </div>
+
+          {timingSource.message ? <p>{timingSource.message}</p> : null}
 
           <nav className="report-subnav" aria-label="Atalhos do campeonato">
             <a href="#classificacao">Classificação</a>

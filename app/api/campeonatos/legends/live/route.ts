@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { normalizeTimingResponse } from "@/lib/timingAdapter";
+import { getLegendsTimingSource } from "@/lib/legendsTimingSource";
 import type { HeatInput } from "@/lib/legendsScoring";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-const defaultTestSourceUrl = "https://livetime.azurewebsites.net/?uid=58856059-c4fd-4626-aea7-42aefc048eec";
 const renderedCacheTtlMs = 6_000;
 let renderedCache: { sourceUrl: string; heat: HeatInput; syncedAt: string; expiresAt: number } | null = null;
 let lastRenderIssue = "";
@@ -14,31 +14,24 @@ let lastRenderIssue = "";
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const debug = requestUrl.searchParams.get("debug") === "1";
-  const querySourceUrl = requestUrl.searchParams.get("source");
-  const sourceUrl = normalizeAllowedSourceUrl(querySourceUrl)
-    ?? process.env.LEGENDS_TIMING_LIVE_URL
-    ?? process.env.LEGENDS_LIVE_URL
-    ?? process.env[joinKey("LEGENDS_", "LAP", "TIME", "_LIVE_URL")]
-    ?? defaultTestSourceUrl;
+  const source = getLegendsTimingSource();
   const token = process.env.LEGENDS_TIMING_API_TOKEN
     ?? process.env.LEGENDS_API_TOKEN
     ?? process.env[joinKey("LEGENDS_", "LAP", "TIME", "_API_TOKEN")];
 
-  if (!sourceUrl) {
+  if (!source.url) {
+    console.warn(source.message);
     return NextResponse.json(
-      {
-        configured: false,
-        message: "Fonte de cronometragem ao vivo ainda não configurada.",
-      },
-      {
-        headers: { "Cache-Control": "no-store" },
-      },
+      { configured: false, message: source.message },
+      { status: source.invalid ? 400 : 200, headers: { "Cache-Control": "no-store" } },
     );
   }
+  const sourceUrl = source.url;
 
   try {
     const response = await fetch(sourceUrl, {
       cache: "no-store",
+      redirect: "error",
       headers: {
         Accept: "application/json,text/plain,text/html;q=0.9,*/*;q=0.8",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -201,21 +194,4 @@ async function resolveChromiumExecutablePath(chromium: typeof import("@sparticuz
 
 function joinKey(...parts: string[]): string {
   return parts.join("");
-}
-
-function normalizeAllowedSourceUrl(value: string | null): string | null {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    const url = new URL(value);
-    if (url.hostname !== "livetime.azurewebsites.net") {
-      return null;
-    }
-
-    return url.toString();
-  } catch {
-    return null;
-  }
 }

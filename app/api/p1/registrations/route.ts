@@ -1,8 +1,37 @@
+import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import { getServiceSupabaseClient } from "@/lib/p1Supabase";
+import { verifyRegistrationTurnstile } from "@/lib/registrationTurnstile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const submissionWindowMs = 10 * 60 * 1000;
+const submissionsPerWindow = 10;
+const maxTrackedAddresses = 10_000;
+const submissionCounts = new Map<string, number>();
+let submissionWindowEndsAt = 0;
+
+function checkSubmissionLimit(request: Request) {
+  const now = Date.now();
+  if (now >= submissionWindowEndsAt) {
+    submissionCounts.clear();
+    submissionWindowEndsAt = now + submissionWindowMs;
+  }
+
+  // Vercel sets this header at its edge. Other hosts share a fallback bucket.
+  const forwardedAddress = process.env.VERCEL === "1"
+    ? request.headers.get("x-vercel-forwarded-for")?.trim() ?? ""
+    : "";
+  const address = isIP(forwardedAddress) ? forwardedAddress : "unknown";
+  const count = submissionCounts.get(address) ?? 0;
+  if (count >= submissionsPerWindow || (count === 0 && submissionCounts.size >= maxTrackedAddresses)) {
+    return Math.ceil((submissionWindowEndsAt - now) / 1000);
+  }
+
+  submissionCounts.set(address, count + 1);
+  return 0;
+}
 
 type RegistrationPayload = Record<string, unknown>;
 
@@ -21,17 +50,34 @@ const requiredFields = [
 ];
 
 export async function POST(request: Request) {
-  let payload: RegistrationPayload;
+  let body: unknown;
 
   try {
-    payload = await request.json();
+    body = await request.json();
   } catch {
     return NextResponse.json({ message: "Envie uma inscricao em JSON valido." }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ message: "Envie um objeto de inscrição válido." }, { status: 400 });
+  }
+  const payload = body as RegistrationPayload;
   const validationError = validateRegistrationPayload(payload);
   if (validationError) {
     return NextResponse.json({ message: validationError }, { status: 400 });
+  }
+
+  const retryAfter = checkSubmissionLimit(request);
+  if (retryAfter) {
+    return NextResponse.json({ message: "Muitas tentativas de inscrição. Aguarde alguns minutos e tente novamente." }, {
+      status: 429,
+      headers: { "Retry-After": String(retryAfter) },
+    });
+  }
+
+  const verification = await verifyRegistrationTurnstile(text(payload.turnstileToken));
+  if (verification === "invalid") {
+    return NextResponse.json({ message: "Conclua uma nova verificação de segurança e tente novamente." }, { status: 400 });
   }
 
   try {
@@ -99,7 +145,7 @@ export async function POST(request: Request) {
       whatsappUrl: `https://wa.me/${championship.whatsapp_number}?text=${encodeURIComponent(whatsappMessage)}`,
     }, { status: 201 });
   } catch {
-    return NextResponse.json({ message: "Supabase nao configurado para inscricoes." }, { status: 503 });
+    return NextResponse.json({ message: "Não foi possível registrar a inscrição. Tente novamente em instantes." }, { status: 500 });
   }
 }
 
@@ -123,7 +169,8 @@ function validateRegistrationPayload(payload: RegistrationPayload) {
     return "Informe um peso valido.";
   }
 
-  if (!payload.acceptedContact || !payload.acceptedRules || !payload.acceptedResponsibility || !payload.acceptedImage) {
+  if (payload.acceptedContact !== true || payload.acceptedRules !== true
+    || payload.acceptedResponsibility !== true || payload.acceptedImage !== true) {
     return "Confirme todos os aceites obrigatorios.";
   }
 
