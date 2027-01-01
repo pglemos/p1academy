@@ -1,7 +1,28 @@
 "use client";
 
 import { ClipboardCheck, Send, ShieldCheck, X } from "lucide-react";
+import Script from "next/script";
+import { registrationTurnstileAction } from "@/lib/registrationTurnstileAction";
 import { FormEvent, MouseEvent, useEffect, useRef, useState } from "react";
+
+type Turnstile = {
+  render: (container: HTMLElement, options: {
+    sitekey: string;
+    action: string;
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+    "timeout-callback": () => void;
+    "error-callback": () => void;
+  }) => string;
+  reset: (widget: string) => void;
+  remove: (widget: string) => void;
+};
+
+const rateLimitMessage = "Muitas tentativas de inscrição. Aguarde alguns minutos e tente novamente.";
+
+function getTurnstile() {
+  return (window as Window & { turnstile?: Turnstile }).turnstile;
+}
 
 type RegistrationFormState = {
   fullName: string;
@@ -91,7 +112,7 @@ function parsePositiveNumber(value: string) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function ChampionshipRegistrationModal() {
+export function ChampionshipRegistrationModal({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
   const [open, setOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -233,20 +254,52 @@ export function ChampionshipRegistrationModal() {
           <X size={22} />
         </button>
         <div className="registration-modal-body">
-          <ChampionshipRegistrationForm />
+          <ChampionshipRegistrationForm turnstileSiteKey={turnstileSiteKey} />
         </div>
       </div>
     </div>
   );
 }
 
-export function ChampionshipRegistrationForm() {
+export function ChampionshipRegistrationForm({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
   const [form, setForm] = useState(initialState);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [protocol, setProtocol] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [turnstileReady, setTurnstileReady] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileError, setTurnstileError] = useState(false);
+  const challengeContainer = useRef<HTMLDivElement>(null);
+  const challengeId = useRef<string>(null);
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    const turnstile = getTurnstile();
+    if (!turnstileReady || !turnstileSiteKey || !challengeContainer.current || !turnstile) return;
+
+    const widget = turnstile.render(challengeContainer.current, {
+      sitekey: turnstileSiteKey,
+      action: registrationTurnstileAction,
+      callback: (token) => {
+        setTurnstileError(false);
+        setTurnstileToken(token);
+      },
+      "expired-callback": () => setTurnstileToken(""),
+      "timeout-callback": () => setTurnstileToken(""),
+      "error-callback": () => {
+        setTurnstileToken("");
+        setTurnstileError(true);
+      },
+    });
+    challengeId.current = widget;
+    return () => {
+      challengeId.current = null;
+      turnstile.remove(widget);
+    };
+  }, [turnstileReady, turnstileSiteKey]);
+
 
   function update<K extends keyof RegistrationFormState>(field: K, value: RegistrationFormState[K]) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -254,6 +307,7 @@ export function ChampionshipRegistrationForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
     setError("");
     setSuccess("");
     setProtocol("");
@@ -293,14 +347,24 @@ export function ChampionshipRegistrationForm() {
       return;
     }
 
+    if (turnstileSiteKey && !turnstileToken) {
+      setError("Conclua a verificação de segurança antes de enviar.");
+      return;
+    }
+
+    submitting.current = true;
     setIsSubmitting(true);
 
     try {
       const response = await fetch("/api/p1/registrations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, turnstileToken }),
       });
+      if (response.status === 429) {
+        setError(rateLimitMessage);
+        return;
+      }
       const payload = await response.json().catch(() => ({}));
 
       if (!response.ok) {
@@ -315,7 +379,10 @@ export function ChampionshipRegistrationForm() {
     } catch {
       setError("Não foi possível conectar ao sistema de inscrições. Tente novamente em instantes.");
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
+      setTurnstileToken("");
+      if (challengeId.current !== null) getTurnstile()?.reset(challengeId.current);
     }
   }
 
@@ -518,6 +585,20 @@ export function ChampionshipRegistrationForm() {
         <p>Pré-inscrição não garante vaga automática. A organização confirma bateria, grupo, orientações de lastro e próximos passos pelo WhatsApp.</p>
       </div>
 
+      {turnstileSiteKey ? (
+        <>
+          <Script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+            onReady={() => setTurnstileReady(true)}
+            onError={() => setTurnstileError(true)}
+          />
+          <div ref={challengeContainer} />
+        </>
+      ) : null}
+      {turnstileError ? (
+        <p className="error" role="alert">Verificação de segurança indisponível. Recarregue a página para tentar novamente.</p>
+      ) : null}
+
       {error ? <p className="error" role="alert" aria-atomic="true">{error}</p> : null}
       {success ? <p className="success" role="status" aria-live="polite" aria-atomic="true">{success}</p> : null}
       {protocol ? (
@@ -531,7 +612,7 @@ export function ChampionshipRegistrationForm() {
           ) : null}
         </div>
       ) : null}
-      <button className="btn primary" type="submit" disabled={isSubmitting}>
+      <button className="btn primary" type="submit" disabled={isSubmitting || Boolean(turnstileSiteKey && !turnstileToken)}>
         <Send size={18} /> {isSubmitting ? "Enviando..." : "Enviar inscrição"}
       </button>
     </form>
